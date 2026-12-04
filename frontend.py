@@ -399,7 +399,7 @@ MODEL_DESCRIPTIONS = {
 }
 
 
-def display_model_card(pred, ticker, chart_type, models_dict):
+def display_model_card(pred, ticker, models_dict):
     """Display a model card with all its info and show/hide chart button."""
     model_name = pred["Model"]
     signal_color = get_signal_color(pred["Signal"])
@@ -697,6 +697,16 @@ def main():
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     }
     
+    /* Keep the icon ligature font on Streamlit icons so they render as glyphs, not raw text.
+       Streamlit 1.68 uses 'Material Symbols Rounded' and sets translate="no" on icon spans. */
+    [data-testid="stIconMaterial"],
+    [data-testid="stExpanderIcon"],
+    [data-testid="stSelectboxIcon"],
+    [data-testid="stSpinnerIcon"],
+    span[translate="no"] {
+        font-family: 'Material Symbols Rounded' !important;
+    }
+    
     /* Main header */
     .main-header { 
         font-size: 2.8rem; font-weight: 800; 
@@ -768,45 +778,14 @@ def main():
         transition: all 0.3s ease;
     }
     
-    /* Remove all arrow icons completely - ultra aggressive */
-    [data-testid="stExpanderIcon"],
-    [data-testid="stSelectboxIcon"] {
-        display: none !important;
-        visibility: hidden !important;
-        font-size: 0 !important;
-        color: transparent !important;
-        height: 0 !important;
-        width: 0 !important;
-        overflow: hidden !important;
-        opacity: 0 !important;
-        line-height: 0 !important;
-    }
-    
-    /* Hide the parent container of the icon */
-    .stExpander > div > div > div > div > div:last-child,
-    .stSelectbox > div > div > div > div > div:last-child {
-        font-size: 0 !important;
-        height: 0 !important;
-        width: 0 !important;
-        overflow: hidden !important;
-        display: none !important;
-    }
-    
-    /* Hide any span with arrow in its class or content */
-    span[class*="arrow" i],
-    span[class*="Arrow" i],
-    [aria-hidden="true"] {
-        display: none !important;
-    }
     </style>
     """, unsafe_allow_html=True)
 
     st.markdown('<p class="main-header">📈 Stock Prediction Pro</p>', unsafe_allow_html=True)
     st.markdown('<p class="subheader">Each Model Shows Its Unique Insights + Risk Assessment</p>', unsafe_allow_html=True)
-    st.warning("⚠️ Educational purposes only. Do NOT use for actual trading.")
 
     # Inputs with help bubbles
-    col1, col2, col3 = st.columns([2, 3, 2])
+    col1, col2 = st.columns([2, 3])
     
     with col1:
         ticker = st.text_input("Stock Ticker", "AAPL", key="ticker",
@@ -817,10 +796,6 @@ def main():
         date_presets = {"1 Month": 30, "3 Months": 90, "6 Months": 180, "1 Year": 365, "2 Years": 730, "5 Years": 1825}
         preset = st.selectbox("Date Range", list(date_presets.keys()), index=3, key="preset",
                              help="How much historical data to analyze. More data = longer training time.")
-    
-    with col3:
-        chart_type_global = st.selectbox("Base Chart Type", ["Line Chart", "Candlestick"], key="chart_type",
-                                 help="Line Chart: Simple view. Candlestick: Shows open/high/low/close bars.")
 
     if not ticker:
         st.warning("Please enter a stock ticker")
@@ -908,18 +883,18 @@ def main():
     if "all_predictions" in st.session_state:
         st.markdown("---")
         
-        # Sort predictions by MAE (best to worst)
-        all_preds = sorted(st.session_state.all_predictions, key=lambda x: x["MAE"])
-        best_model = all_preds[0]["Model"]
+        # Sort predictions by Change % (highest predicted gain first)
+        all_preds = sorted(st.session_state.all_predictions, key=lambda x: x["Change %"], reverse=True)
+        top_model = all_preds[0]["Model"]
         
-        st.header("🏆 All Model Predictions (Sorted: Best to Worst)")
-        st.success(f"**Best Model: {best_model}** (Lowest MAE = most accurate)")
+        st.header("🏆 All Model Predictions (Sorted: Highest Change % First)")
+        st.success(f"**Top Model by Change %: {top_model}** ({all_preds[0]['Change %']:+.1f}%)")
         st.info("💡 Click SHOW CHART on any model to see its unique visualization with model-specific insights!")
         
         # Display each model card
         fitted_models = st.session_state.get("fitted_models", {})
         for pred in all_preds:
-            display_model_card(pred, ticker, chart_type_global, fitted_models)
+            display_model_card(pred, ticker, fitted_models)
         
         # Display risk score at the bottom
         data_for_risk = st.session_state.data_for_plot

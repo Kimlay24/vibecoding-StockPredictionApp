@@ -304,8 +304,7 @@ class StockPredictionApp:
             # Show metrics
             self.visualizer.show_metrics(result)
 
-            # Show charts
-            self.visualizer.plot_history(data_for_plot, query.ticker)
+            # Show the prediction chart with the trading signal
             self.visualizer.plot_prediction(data_for_plot, result, signal, signal_color)
 
             # Option to compare models
